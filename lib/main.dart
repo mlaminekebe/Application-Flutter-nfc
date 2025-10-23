@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:nfc_manager/nfc_manager.dart';
 import 'dart:typed_data';
+import 'inscription_page.dart';
+import 'sheet_view_page.dart';
 
 void main() {
   runApp(const MaterialApp(
@@ -272,7 +274,26 @@ class _SimpleNfcReaderState extends State<SimpleNfcReader> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('📡 Lecteur NFC simple')),
+      appBar: AppBar(
+        title: const Text('📡 Lecteur NFC simple'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.person_add),
+            tooltip: 'Inscription',
+            onPressed: () async {
+              final prefMac = _info['Numéro de série'] ?? _info['UID brute'];
+              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => InscriptionPage(prefilledMac: prefMac)));
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.table_chart),
+            tooltip: 'Voir sheet',
+            onPressed: () async {
+              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SheetViewPage()));
+            },
+          )
+        ],
+      ),
       body: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
