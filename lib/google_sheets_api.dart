@@ -88,4 +88,100 @@ class GoogleSheetsApi {
       return null;
     }
   }
-}
+
+  // 6. NOUVELLE FONCTION : Lire toutes les valeurs d'une colonne
+  Future<List<String>> readColumn(String columnName) async {
+    final client = await _getAuthClient();
+    if (client == null) {
+      print("Erreur d'authentification");
+      return [];
+    }
+
+    final api = sheets.SheetsApi(client);
+
+    // IMPORTANT : Mettez le bon nom de votre feuille ici (ex: 'Feuil1')
+    // Le range 'Feuil1!A:A' signifie "Toute la colonne A de la feuille 'Feuil1'"
+    final String range = 'données etudiants!$columnName:$columnName';
+
+    try {
+      final result = await api.spreadsheets.values.get(
+        _spreadsheetId,
+        range,
+      );
+
+      client.close();
+
+      if (result.values == null) {
+        return []; // La colonne est vide
+      }
+
+      // Convertir la List<List<dynamic>> en une simple List<String>
+      List<String> columnData = [];
+      for (var row in result.values!) {
+        if (row.isNotEmpty) {
+          columnData.add(row[0].toString());
+        }
+      }
+      return columnData;
+
+    } catch (e) {
+      print('Erreur lors de la lecture de la colonne : $e');
+      client.close();
+      return [];
+    }
+  }
+
+
+  // 7. FONCTION MODIFIÉE : Trouver un nom par l'UID (stocké en Colonne D)
+  Future<String?> findStudentNameByNfcUid(String uidToCheck) async {
+    final client = await _getAuthClient();
+    if (client == null) {
+      print("Erreur d'authentification");
+      return null;
+    }
+    final api = sheets.SheetsApi(client);
+
+    // On lit les colonnes Nom (C) et Mac (D).
+    final String range = 'données etudiants!C:D'; // <-- MODIFICATION
+
+    try {
+      final result = await api.spreadsheets.values.get(
+        _spreadsheetId,
+        range,
+      );
+      client.close();
+
+      if (result.values == null) {
+        print("La feuille est vide ou n'a pas pu être lue.");
+        return null;
+      }
+
+      final uidUpper = uidToCheck.toUpperCase();
+
+      // Parcourt chaque ligne lue.
+      // row[0] = Nom (Colonne C)
+      // row[1] = Mac (Colonne D) <-- MODIFICATION
+      for (var row in result.values!) {
+
+        // S'assurer que la ligne a 2 colonnes (C, D)
+        // et que la colonne Mac (index 1) n'est pas vide
+        if (row.length == 2 && row[1] != null) { // <-- MODIFICATION
+
+          String nfcUidFromSheet = row[1].toString().toUpperCase(); // <-- MODIFICATION (index 1)
+
+          if (nfcUidFromSheet == uidUpper) {
+            // TROUVÉ ! Renvoyer le nom (colonne C, index 0)
+            return row[0].toString();
+          }
+        }
+      }
+
+      print("UID non trouvé dans la feuille.");
+      return null;
+
+    } catch (e) {
+      print('Erreur lors de la recherche de l\'UID : $e');
+      client.close();
+      return null;
+    }
+  }}
