@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:nfc_manager/nfc_manager.dart';
 import 'dart:typed_data'; // Pour convertir l'UID
 import 'google_sheets_api.dart'; // <-- ON IMPORTE NOTRE API
+import 'inscription_page.dart';
+import 'sheet_view_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,6 +26,8 @@ class _SimpleNfcReaderState extends State<SimpleNfcReader> {
 
   // Instance de notre API Google Sheets
   final GoogleSheetsApi _sheetsApi = GoogleSheetsApi();
+  // Dernières informations lues (UID etc.)
+  final Map<String, String> _info = {};
 
   Future<void> _startNfc() async {
     bool available = await NfcManager.instance.isAvailable();
@@ -130,7 +134,47 @@ class _SimpleNfcReaderState extends State<SimpleNfcReader> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('📡 Vérification Étudiant')),
+      appBar: AppBar(title: const Text('📡 Lecteur NFC simple')),
+      drawer: Drawer(
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DrawerHeader(
+                decoration: BoxDecoration(color: Theme.of(context).colorScheme.primaryContainer),
+                child: const Center(child: Text('Menu', style: TextStyle(fontSize: 20))),
+              ),
+              ListTile(
+                leading: const Icon(Icons.person_add),
+                title: const Text('Inscription'),
+                onTap: () async {
+                  Navigator.of(context).pop();
+                  final prefMac = _info['Numéro de série'] ?? _info['UID brute'];
+                  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => InscriptionPage(prefilledMac: prefMac)));
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.table_chart),
+                title: const Text('Liste des données'),
+                onTap: () async {
+                  Navigator.of(context).pop();
+                  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SheetViewPage()));
+                },
+              ),
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: const Text('A propos'),
+                onTap: () => showAboutDialog(
+                  context: context,
+                  applicationName: 'NFC Reader',
+                  children: [const Text('Lecteur NFC et gestion des inscriptions')],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -154,10 +198,10 @@ class _SimpleNfcReaderState extends State<SimpleNfcReader> {
                 onPressed: _isReading ? null : _startNfc,
                 icon: _isReading
                     ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)
-                )
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      )
                     : const Icon(Icons.nfc),
                 label: Text(_isReading ? 'Lecture en cours...' : 'Vérifier la carte'),
                 style: ElevatedButton.styleFrom(
@@ -165,6 +209,7 @@ class _SimpleNfcReaderState extends State<SimpleNfcReader> {
                 ),
               ),
             ),
+            const SizedBox(height: 10),
           ],
         ),
       ),

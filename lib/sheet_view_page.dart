@@ -22,6 +22,8 @@ class _SheetViewPageState extends State<SheetViewPage> {
   Future<void> _load() async {
     setState(() => _loading = true);
     final data = await _api.readData();
+    // afficher les données dans la console pour le débogage
+    print('Données chargées : $data');
     setState(() {
       _rows = data ?? [];
       _loading = false;
