@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:nfc_manager/nfc_manager.dart';
-import 'dart:typed_data'; // Pour convertir l'UID
-import 'google_sheets_api.dart'; // <-- ON IMPORTE NOTRE API
+import 'dart:typed_data';
+import 'google_sheets_api.dart';
+import 'inscription_page.dart'; // <-- 1. IMPORTER LA NOUVELLE PAGE
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,8 +22,8 @@ class SimpleNfcReader extends StatefulWidget {
 class _SimpleNfcReaderState extends State<SimpleNfcReader> {
   bool _isReading = false;
   String _status = 'Appuyez sur le bouton pour vérifier un étudiant';
+  String? _lastScannedUid; // <-- 2. GARDER EN MÉMOIRE L'UID SCANNÉ
 
-  // Instance de notre API Google Sheets
   final GoogleSheetsApi _sheetsApi = GoogleSheetsApi();
 
   Future<void> _startNfc() async {
@@ -35,6 +36,7 @@ class _SimpleNfcReaderState extends State<SimpleNfcReader> {
     setState(() {
       _isReading = true;
       _status = '🔄 Approchez une carte étudiant...';
+      _lastScannedUid = null; // Réinitialiser à chaque scan
     });
 
     NfcManager.instance.startSession(
@@ -46,7 +48,6 @@ class _SimpleNfcReaderState extends State<SimpleNfcReader> {
       onDiscovered: (NfcTag tag) async {
         String? uid;
         try {
-          // --- 1. Récupérer le numéro de série (UID) ---
           dynamic data;
           try { data = (tag as dynamic).data; } catch (_) {}
 
@@ -62,21 +63,18 @@ class _SimpleNfcReaderState extends State<SimpleNfcReader> {
             return;
           }
 
-          // --- 2. Vérifier dans Google Sheets ---
           setState(() => _status = '🔄 N° de série: $uid\nVérification en cours...');
-
-          // On arrête le scan NFC pendant qu'on contacte la base de données
           await NfcManager.instance.stopSession();
 
-          // Appel de notre NOUVELLE fonction
           String? nomEtudiant = await _sheetsApi.findStudentNameByNfcUid(uid);
 
-          // --- 3. Afficher le résultat final ---
           setState(() {
             if (nomEtudiant != null) {
               _status = '✅ Bienvenue, $nomEtudiant !';
+              _lastScannedUid = null; // Trouvé, donc on n'inscrit pas
             } else {
               _status = '❌ Étudiant inexistant.\nN°: $uid';
+              _lastScannedUid = uid; // <-- 3. ON SAUVEGARDE L'UID POUR L'INSCRIPTION
             }
           });
 
@@ -87,14 +85,33 @@ class _SimpleNfcReaderState extends State<SimpleNfcReader> {
           await NfcManager.instance.stopSession();
         }
 
-        // On a fini, on réactive le bouton
         setState(() => _isReading = false);
       },
     );
   }
 
-  // --- Fonctions utilitaires (inchangées) ---
+  // --- 4. FONCTION POUR OUVRIR LA PAGE D'INSCRIPTION ---
+  void _goToInscriptionPage() {
+    if (_lastScannedUid == null) return;
 
+    // Naviguer vers la page d'inscription et lui passer l'UID
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => InscriptionPage(prefilledMac: _lastScannedUid),
+      ),
+    ).then((inscriptionReussie) {
+      // Ce code s'exécute quand on revient de la page d'inscription
+      if (inscriptionReussie == true) {
+        setState(() {
+          _status = '✅ Nouvel étudiant enregistré !';
+          _lastScannedUid = null; // On nettoie
+        });
+      }
+    });
+  }
+
+  // --- Fonctions utilitaires (inchangées) ---
   String _bytesToHexString(dynamic maybeBytes) {
     try {
       Uint8List bytes;
@@ -102,6 +119,7 @@ class _SimpleNfcReaderState extends State<SimpleNfcReader> {
       else if (maybeBytes is List<int>) bytes = Uint8List.fromList(maybeBytes);
       else return maybeBytes.toString();
 
+      // SANS DEUX-POINTS
       return bytes.map((b) => b.toRadixString(16).padLeft(2, '0').toUpperCase()).join('');
     } catch (_) {
       return maybeBytes.toString();
@@ -126,7 +144,6 @@ class _SimpleNfcReaderState extends State<SimpleNfcReader> {
     return null;
   }
 
-  /// L'interface utilisateur
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -148,6 +165,22 @@ class _SimpleNfcReaderState extends State<SimpleNfcReader> {
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               textAlign: TextAlign.center,
             ),
+
+            // --- 5. AFFICHAGE DU BOUTON D'INSCRIPTION ---
+            if (_lastScannedUid != null && !_isReading)
+              Padding(
+                padding: const EdgeInsets.only(top: 24.0),
+                child: ElevatedButton.icon(
+                  onPressed: _goToInscriptionPage,
+                  icon: const Icon(Icons.person_add),
+                  label: const Text('Inscrire ce nouvel étudiant'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.green, // Couleur différente
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+
             const Spacer(),
             Center(
               child: ElevatedButton.icon(

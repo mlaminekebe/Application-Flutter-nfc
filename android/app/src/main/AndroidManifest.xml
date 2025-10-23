@@ -42,10 +42,6 @@
             <data android:mimeType="text/plain"/>
         </intent>
     </queries>
-<<<<<<< HEAD
-    <uses-permission android:name="android.permission.NFC"/>
-    <uses-feature android:name="android.hardware.nfc" android:required="true"/>
-=======
+
     <uses-permission android:name="android.permission.NFC" />
->>>>>>> 32d2ce6 (implementation de scan avec le nfc et la verification cote serveur)
 </manifest>
