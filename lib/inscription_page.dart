@@ -43,12 +43,12 @@ class _InscriptionPageState extends State<InscriptionPage> {
   String _bytesToUid(dynamic raw) {
     try {
       final bytes = raw is Uint8List ? raw : Uint8List.fromList(List<int>.from(raw));
-      return bytes.map((b) => b.toRadixString(16).padLeft(2, '0').toUpperCase()).join(':');
+      // NE METTEZ PAS .join(':')
+      return bytes.map((b) => b.toRadixString(16).padLeft(2, '0').toUpperCase()).join('');
     } catch (_) {
       return raw.toString();
     }
   }
-
   Future<void> _scanNfcAndFill() async {
     setState(() => _isScanning = true);
     bool available = await NfcManager.instance.isAvailable();
