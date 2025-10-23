@@ -1,144 +1,118 @@
 import 'package:flutter/material.dart';
-import 'package:nfc_manager/nfc_manager.dart';
+// Assurez-vous que le nom du fichier est correct
+import 'google_sheets_api.dart';
 
 void main() {
-  runApp(const MyApp());
+  // IMPORTANT : Assurez-vous que les widgets Flutter sont initialisés
+  // avant d'appeler des fonctions qui utilisent 'rootBundle' (comme _getAuthClient)
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(MyApp());
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'NFC Demo',
+      title: 'Test Google Sheets',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
-        useMaterial3: true,
+        primarySwatch: Colors.blue,
       ),
-      home: const NfcExamplePage(),
+      home: TestSheetPage(),
     );
   }
 }
 
-class NfcExamplePage extends StatefulWidget {
-  const NfcExamplePage({super.key});
-
+class TestSheetPage extends StatefulWidget {
   @override
-  State<NfcExamplePage> createState() => _NfcExamplePageState();
+  _TestSheetPageState createState() => _TestSheetPageState();
 }
 
-class _NfcExamplePageState extends State<NfcExamplePage> {
-  String _status = 'App ready';
-  String _tagInfo = '';
-  bool _isSessionStarted = false;
+class _TestSheetPageState extends State<TestSheetPage> {
+  // Instance de votre classe API
+  final GoogleSheetsApi api = GoogleSheetsApi();
 
-  @override
-  void initState() {
-    super.initState();
-    NfcManager.instance.isAvailable().then((available) {
-      setState(() {
-        _status = available ? 'NFC disponible' : 'NFC non disponible';
-      });
+  String _message = 'Appuyez sur un bouton pour tester.';
+  bool _isLoading = false;
+
+  // Fonction pour tester l'ajout
+  Future<void> _testAppend() async {
+    setState(() {
+      _isLoading = true;
+      _message = 'Ajout en cours...';
+    });
+
+    // Données d'exemple à ajouter
+    final List<dynamic> row = [
+      'Test depuis Flutter',
+      DateTime.now().toIso8601String(), // Ajoute la date et l'heure actuelles
+      'C\'est super !'
+    ];
+
+    final success = await api.appendData(row);
+
+    setState(() {
+      _isLoading = false;
+      _message = success ? 'Ligne ajoutée avec succès !' : 'Échec de l\'ajout.';
     });
   }
 
-  void _startSession() async {
-    bool available = await NfcManager.instance.isAvailable();
-    if (!available) {
-      setState(() => _status = 'NFC non disponible');
-      return;
-    }
-
+  // Fonction pour tester la lecture
+  Future<void> _testRead() async {
     setState(() {
-      _status = 'En attente d\'un tag NFC... Approchez le tag';
-      _tagInfo = '';
-      _isSessionStarted = true;
+      _isLoading = true;
+      _message = 'Lecture en cours...';
     });
 
-    // pollingOptions is required on some platforms (Android) to specify techs
-    NfcManager.instance.startSession(
-      onDiscovered: (dynamic tag) async {
-        String info = '';
+    final data = await api.readData();
 
-        // Avoid direct access to tag.data to prevent analyzer issues.
-        // We stringify the tag and attempt to extract 'id' if it's a Map.
-        try {
-          info += 'Raw tag: ${tag.toString()}\n';
-          if (tag is Map && tag.containsKey('id')) {
-            info += 'ID : ${tag['id']}\n';
-          }
-        } catch (_) {
-          info += 'Impossible de parser le tag\n';
-        }
-
-        // If the tag contains NDEF info, it is usually present in tag.data
-        // We stringify whatever data is available.
-
-        setState(() {
-          _tagInfo = info.isNotEmpty ? info : 'Tag détecté (détails indisponibles)';
-          _status = 'Tag détecté';
-        });
-
-          // stop session (no errorMessage parameter in some versions)
-        await NfcManager.instance.stopSession();
-        setState(() => _isSessionStarted = false);
-      },
-        // Use default polling options as a set
-        pollingOptions: {
-          NfcPollingOption.iso14443,
-          NfcPollingOption.iso15693,
-          NfcPollingOption.iso18092,
-        },
-    );
-  }
-
-  void _stopSession() async {
-    await NfcManager.instance.stopSession();
     setState(() {
-      _status = 'Session arrêtée';
-      _isSessionStarted = false;
+      _isLoading = false;
+      if (data != null) {
+        // Affiche les données lues (ou juste un message de succès)
+        _message = 'Données lues avec succès:\n$data';
+      } else {
+        _message = 'Échec de la lecture des données.';
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('NFC Manager Demo')),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Status: $_status'),
-            const SizedBox(height: 12),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Text(_tagInfo.isEmpty ? 'Aucun tag lu pour le moment.' : _tagInfo),
+      appBar: AppBar(
+        title: Text('Test Google Sheets API'),
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              // Affiche un indicateur de chargement ou les boutons
+              if (_isLoading)
+                CircularProgressIndicator()
+              else
+                Column(
+                  children: [
+                    ElevatedButton(
+                      onPressed: _testAppend,
+                      child: Text('1. Tester l\'ajout de ligne'),
+                    ),
+                    SizedBox(height: 20),
+                    ElevatedButton(
+                      onPressed: _testRead,
+                      child: Text('2. Tester la lecture'),
+                    ),
+                  ],
+                ),
+              SizedBox(height: 30),
+              // Affiche le message de statut
+              Text(
+                _message,
+                textAlign: TextAlign.center,
               ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: _isSessionStarted ? null : _startSession,
-                    child: const Text('Démarrer session NFC'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: _isSessionStarted ? _stopSession : null,
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                    child: const Text('Arrêter'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text('Remarques:\n- Testez sur un appareil réel avec NFC activé.\n- L\'émulateur Android ne prend généralement pas en charge le NFC.'),
-          ],
+            ],
+          ),
         ),
       ),
     );
