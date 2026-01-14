@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'google_sheets_api.dart';
 import 'inscription_page.dart';
 import 'sheet_view_page.dart';
+import 'export_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -412,7 +413,16 @@ class _SimpleNfcReaderState extends State<SimpleNfcReader> {
                   ],
                 ),
               ),
-
+              _buildDrawerItem(
+                icon: Icons.picture_as_pdf,
+                title: 'Exporter présence',
+                onTap: () {
+                  Navigator.of(context).pop(); // fermer le drawer
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const ExportPage()),
+                  );
+                },
+              ),
               const Spacer(),
 
               // Pied de page

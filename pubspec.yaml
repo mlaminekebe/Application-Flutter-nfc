@@ -35,6 +35,9 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   nfc_manager: ^4.0.0
+  pdf: ^3.11.0
+  printing: ^5.12.0
+  path_provider: ^2.0.17
 
 dev_dependencies:
   flutter_test:

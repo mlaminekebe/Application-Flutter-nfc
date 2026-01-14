@@ -161,20 +161,22 @@ class GoogleSheetsApi {
       // Parcourt chaque ligne lue.
       // row[0] = Nom (Colonne C)
       // row[1] = Mac (Colonne D) <-- MODIFICATION
-      for (var row in result.values!) {
+      for (int i = 0; i < result.values!.length; i++) {
+        final row = result.values![i];
 
-        // S'assurer que la ligne a 2 colonnes (C, D)
-        // et que la colonne Mac (index 1) n'est pas vide
-        if (row.length == 2 && row[1] != null) { // <-- MODIFICATION
-
-          String nfcUidFromSheet = row[1].toString().toUpperCase(); // <-- MODIFICATION (index 1)
+        // row[0] = Nom, row[1] = Mac
+        if (row.length == 2 && row[1] != null) {
+          String nfcUidFromSheet = row[1].toString().toUpperCase();
 
           if (nfcUidFromSheet == uidUpper) {
-            // TROUVÉ ! Renvoyer le nom (colonne C, index 0)
+            // ⚡ Mettre à jour la date de scan
+            await updateLastScan(i + 2); // +2 car on a sauté l'entête et l'index commence à 0
+
             return row[0].toString();
           }
         }
       }
+
 
       print("UID non trouvé dans la feuille.");
       return null;
@@ -184,4 +186,66 @@ class GoogleSheetsApi {
       client.close();
       return null;
     }
-  }}
+  }
+  // 8. Récupérer la liste de présence par date (pour le PDF)
+  Future<List<Map<String, String>>> getPresenceByDate(String date) async {
+    final client = await _getAuthClient();
+    if (client == null) return [];
+
+    final api = sheets.SheetsApi(client);
+    final String range = 'données etudiants!A:G';
+
+    final result = await api.spreadsheets.values.get(_spreadsheetId, range);
+    client.close();
+
+    if (result.values == null) return [];
+
+    List<Map<String, String>> resultList = [];
+
+    for (int i = 1; i < result.values!.length; i++) {
+      final row = result.values![i];
+
+      final dateAjout = row.length > 6 ? row[6]?.toString() ?? "" : "";
+
+      if (dateAjout.startsWith(date)) {
+        resultList.add({
+          'N° Etudiant': row.length > 0 ? row[0]?.toString() ?? '' : '',
+          'Prénom': row.length > 1 ? row[1]?.toString() ?? '' : '',
+          'Nom': row.length > 2 ? row[2]?.toString() ?? '' : '',
+          'Mac NFC': row.length > 3 ? row[3]?.toString() ?? '' : '',
+          'QR': row.length > 4 ? row[4]?.toString() ?? '' : '',
+          'date_ajout': dateAjout,
+        });
+      }
+    }
+
+    return resultList;
+  }
+
+  Future<void> updateLastScan(int rowIndex) async {
+    final client = await _getAuthClient();
+    if (client == null) return;
+
+    final api = sheets.SheetsApi(client);
+    final now = DateTime.now().toIso8601String();
+
+    final range = 'données etudiants!F$rowIndex'; // colonne F = date_ajout
+
+    final values = sheets.ValueRange.fromJson({
+      "values": [
+        [now]
+      ]
+    });
+
+    await api.spreadsheets.values.update(
+      values,
+      _spreadsheetId,
+      range,
+      valueInputOption: "USER_ENTERED",
+    );
+
+    client.close();
+  }
+
+
+}
