@@ -5,7 +5,7 @@ import 'package:googleapis/sheets/v4.dart' as sheets;
 
 class GoogleSheetsApi {
 
-  // 1. Mettez l'ID de votre feuille ici (copié depuis l'URL)
+  // 1. l'ID de feuille
   static const _spreadsheetId = '1tbWnNSx3J-OAM7rrAxU_YLM97z2zMFtV055nS66Ig3c';
 
   // 2. Définir les permissions
@@ -49,7 +49,7 @@ class GoogleSheetsApi {
           values,
           _spreadsheetId,
           range,
-          valueInputOption: 'USER_ENTERED'
+          valueInputOption: 'RAW'
       );
       print('Données ajoutées !');
       client.close();
@@ -71,7 +71,6 @@ class GoogleSheetsApi {
 
     final api = sheets.SheetsApi(client);
 
-    // Exemple : lire la plage A1 à C10 de 'Feuille1'
     final String range = 'données etudiants!A1:C10';
 
     try {
@@ -99,8 +98,6 @@ class GoogleSheetsApi {
 
     final api = sheets.SheetsApi(client);
 
-    // IMPORTANT : Mettez le bon nom de votre feuille ici (ex: 'Feuil1')
-    // Le range 'Feuil1!A:A' signifie "Toute la colonne A de la feuille 'Feuil1'"
     final String range = 'données etudiants!$columnName:$columnName';
 
     try {
@@ -142,7 +139,7 @@ class GoogleSheetsApi {
     final api = sheets.SheetsApi(client);
 
     // On lit les colonnes Nom (C) et Mac (D).
-    final String range = 'données etudiants!C:D'; // <-- MODIFICATION
+    final String range = 'données etudiants!C:D';
 
     try {
       final result = await api.spreadsheets.values.get(
@@ -158,19 +155,15 @@ class GoogleSheetsApi {
 
       final uidUpper = uidToCheck.toUpperCase();
 
-      // Parcourt chaque ligne lue.
-      // row[0] = Nom (Colonne C)
-      // row[1] = Mac (Colonne D) <-- MODIFICATION
+
       for (int i = 0; i < result.values!.length; i++) {
         final row = result.values![i];
 
-        // row[0] = Nom, row[1] = Mac
         if (row.length == 2 && row[1] != null) {
           String nfcUidFromSheet = row[1].toString().toUpperCase();
 
           if (nfcUidFromSheet == uidUpper) {
-            // ⚡ Mettre à jour la date de scan
-            await updateLastScan(i + 2); // +2 car on a sauté l'entête et l'index commence à 0
+            await  updateLastScan(i + 2, "F");
 
             return row[0].toString();
           }
@@ -193,7 +186,7 @@ class GoogleSheetsApi {
     if (client == null) return [];
 
     final api = sheets.SheetsApi(client);
-    final String range = 'données etudiants!A:G';
+    final String range = 'données etudiants!A:F';
 
     final result = await api.spreadsheets.values.get(_spreadsheetId, range);
     client.close();
@@ -205,7 +198,8 @@ class GoogleSheetsApi {
     for (int i = 1; i < result.values!.length; i++) {
       final row = result.values![i];
 
-      final dateAjout = row.length > 6 ? row[6]?.toString() ?? "" : "";
+      final dateAjout = row.length > 5 ? row[5]?.toString() ?? "" : "";
+
 
       if (dateAjout.startsWith(date)) {
         resultList.add({
@@ -221,31 +215,45 @@ class GoogleSheetsApi {
 
     return resultList;
   }
-
-  Future<void> updateLastScan(int rowIndex) async {
+  Future<void> updateLastScan(int rowIndex, String columnLetter) async {
     final client = await _getAuthClient();
     if (client == null) return;
 
     final api = sheets.SheetsApi(client);
     final now = DateTime.now().toIso8601String();
 
-    final range = 'données etudiants!F$rowIndex'; // colonne F = date_ajout
+    final range = 'données etudiants!$columnLetter$rowIndex';
+
+    final oldResult = await api.spreadsheets.values.get(_spreadsheetId, range);
+
+    String newValue = now;
+
+    if (oldResult.values != null &&
+        oldResult.values!.isNotEmpty &&
+        oldResult.values!.first.isNotEmpty) {
+      final oldValue = oldResult.values!.first.first.toString().trim();
+
+      if (!oldValue.endsWith(now)) {
+        newValue = "$oldValue;$now";
+      } else {
+        newValue = oldValue;
+      }
+    }
 
     final values = sheets.ValueRange.fromJson({
-      "values": [
-        [now]
-      ]
+      "values": [[newValue]]
     });
 
     await api.spreadsheets.values.update(
       values,
       _spreadsheetId,
       range,
-      valueInputOption: "USER_ENTERED",
+      valueInputOption: "RAW",
     );
 
     client.close();
   }
+
   Future<String?> findStudentNameByQr(String qrValue) async {
     final client = await _getAuthClient();
     if (client == null) {
@@ -255,7 +263,6 @@ class GoogleSheetsApi {
 
     final api = sheets.SheetsApi(client);
 
-    // On lit toutes les colonnes pertinentes (ici A à F, à ajuster selon ta feuille)
     final String range = 'données etudiants!A:F';
 
     try {
@@ -275,15 +282,12 @@ class GoogleSheetsApi {
       for (int i = 0; i < result.values!.length; i++) {
         final row = result.values![i];
 
-        // Ajuste les indices selon la feuille :
-        // row[2] = Nom
-        // row[4] = QR
+
         if (row.length > 4 && row[4] != null) {
           String qrFromSheet = row[4].toString();
           if (qrFromSheet == qrValue) {
-            // ⚡ Mettre à jour la date de scan si besoin
-            await updateLastScan(i + 2); // +2 pour correspondre à l’index de la feuille
-            return row[2].toString();    // retourne le nom
+            await updateLastScan(i + 2, "F");
+            return row[2].toString();
           }
         }
       }
@@ -353,6 +357,40 @@ class GoogleSheetsApi {
     client.close();
     return true;
   }
+  Future<List<Map<String, String>>> getAllPresences() async {
+    final client = await _getAuthClient();
+    if (client == null) return [];
+
+    final api = sheets.SheetsApi(client);
+
+    final result = await api.spreadsheets.values.get(
+      _spreadsheetId,
+      'données etudiants!A:F',
+    );
+
+    client.close();
+
+    if (result.values == null || result.values!.length <= 1) return [];
+
+    final rows = result.values!;
+    final List<Map<String, String>> data = [];
+
+    for (int i = 1; i < rows.length; i++) { // skip header
+      final row = rows[i];
+
+      data.add({
+        'N° Etudiant': row.length > 0 ? row[0].toString() : '',
+        'Prénom': row.length > 1 ? row[1].toString() : '',
+        'Nom': row.length > 2 ? row[2].toString() : '',
+        'Mac NFC': row.length > 3 ? row[3].toString() : '',
+        'QR': row.length > 4 ? row[4].toString() : '',
+        'date_ajout': row.length > 5 ? row[5].toString() : '', // LISTE DES DATES
+      });
+    }
+
+    return data;
+  }
+
 
 
 }

@@ -28,7 +28,7 @@ Future<void> generatePdf(List<Map<String, String>> data, String date) async {
               e['Nom'] ?? '',
               e['Mac NFC'] ?? '',
               e['QR'] ?? '',
-              e['date_ajout']?.substring(11, 19) ?? '',
+              e['date_ajout'] ?? '',
             ]).toList(),
           ),
         ],
