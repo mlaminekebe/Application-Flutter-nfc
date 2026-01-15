@@ -23,9 +23,9 @@ class GoogleSheetsApi {
       return client;
     } catch (e) {
       print('Erreur lors de l\'authentification : $e');
-          return null;
-      }
-      }
+      return null;
+    }
+  }
 
   // 4. Fonction pour ajouter une nouvelle ligne
   Future<bool> appendData(List<dynamic> rowData) async {
@@ -245,6 +245,113 @@ class GoogleSheetsApi {
     );
 
     client.close();
+  }
+  Future<String?> findStudentNameByQr(String qrValue) async {
+    final client = await _getAuthClient();
+    if (client == null) {
+      print("Erreur d'authentification");
+      return null;
+    }
+
+    final api = sheets.SheetsApi(client);
+
+    // On lit toutes les colonnes pertinentes (ici A à F, à ajuster selon ta feuille)
+    final String range = 'données etudiants!A:F';
+
+    try {
+      final result = await api.spreadsheets.values.get(
+        _spreadsheetId,
+        range,
+      );
+
+      client.close();
+
+      if (result.values == null) {
+        print("La feuille est vide ou n'a pas pu être lue.");
+        return null;
+      }
+
+      // Parcourt chaque ligne
+      for (int i = 0; i < result.values!.length; i++) {
+        final row = result.values![i];
+
+        // Ajuste les indices selon la feuille :
+        // row[2] = Nom
+        // row[4] = QR
+        if (row.length > 4 && row[4] != null) {
+          String qrFromSheet = row[4].toString();
+          if (qrFromSheet == qrValue) {
+            // ⚡ Mettre à jour la date de scan si besoin
+            await updateLastScan(i + 2); // +2 pour correspondre à l’index de la feuille
+            return row[2].toString();    // retourne le nom
+          }
+        }
+      }
+
+      print("QR code non trouvé dans la feuille.");
+      return null;
+    } catch (e) {
+      print('Erreur lors de la recherche du QR : $e');
+      client.close();
+      return null;
+    }
+  }
+  Future<int?> findRowByStudentNumber(String studentNumber) async {
+    final client = await _getAuthClient();
+    if (client == null) return null;
+
+    final api = sheets.SheetsApi(client);
+    final range = 'données etudiants!A:A';
+
+    final result = await api.spreadsheets.values.get(
+      _spreadsheetId,
+      range,
+    );
+
+    client.close();
+
+    if (result.values == null) return null;
+
+    for (int i = 0; i < result.values!.length; i++) {
+      if (result.values![i].isNotEmpty &&
+          result.values![i][0].toString() == studentNumber) {
+        return i + 1; // index réel Google Sheets
+      }
+    }
+
+    return null;
+  }
+  Future<bool> updateStudentFields({
+    required int rowIndex,
+    String? nfc,
+    String? qr,
+  }) async {
+    final client = await _getAuthClient();
+    if (client == null) return false;
+
+    final api = sheets.SheetsApi(client);
+
+    List<List<dynamic>> updates = [];
+
+    if (nfc != null && nfc.isNotEmpty) {
+      updates.add(['D$rowIndex', nfc]);
+    }
+
+    if (qr != null && qr.isNotEmpty) {
+      updates.add(['E$rowIndex', qr]);
+    }
+
+    for (var u in updates) {
+      await api.spreadsheets.values.update(
+        sheets.ValueRange.fromJson({'values': [[u[1]]]}),
+        _spreadsheetId,
+        'données etudiants!${u[0]}',
+        valueInputOption: 'USER_ENTERED',
+      );
+    }
+
+    client.close();
+    return true;
   }
 
 
