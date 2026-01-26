@@ -152,7 +152,6 @@ class _ScannerHomePageState extends State<ScannerHomePage> {
         color: const Color(0xFFF6F8FA),
         child: Column(
           children: [
-            // Indicateur de page (tabs)
             Container(
               margin: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -225,8 +224,6 @@ class _ScannerHomePageState extends State<ScannerHomePage> {
                 ],
               ),
             ),
-
-            // Pages swipables
             Expanded(
               child: PageView(
                 controller: _pageController,
@@ -237,8 +234,6 @@ class _ScannerHomePageState extends State<ScannerHomePage> {
                 ],
               ),
             ),
-
-            // Boutons d'action rapide
             Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
@@ -274,7 +269,6 @@ class _ScannerHomePageState extends State<ScannerHomePage> {
   }
 }
 
-// Page NFC Scanner
 class NfcScannerPage extends StatefulWidget {
   const NfcScannerPage({super.key});
 
@@ -310,7 +304,9 @@ class _NfcScannerPageState extends State<NfcScannerPage> {
         String? uid;
         try {
           dynamic data;
-          try { data = (tag as dynamic).data; } catch (_) {}
+          try {
+            data = (tag as dynamic).data;
+          } catch (_) {}
 
           final idBytes = _safeLookup(data, 'id');
           if (idBytes != null) {
@@ -326,21 +322,29 @@ class _NfcScannerPageState extends State<NfcScannerPage> {
 
           setState(() {
             _status = '🔄 N° de série: $uid\nVérification en cours...';
-            if (uid != null) _info['Numéro de série'] = uid;
+            _info['Numéro de série'] = uid!;
           });
 
           await NfcManager.instance.stopSession();
 
           String? nomEtudiant = await _sheetsApi.findStudentNameByNfcUid(uid);
 
-          setState(() {
-            if (nomEtudiant != null) {
-              _status = '✅ Bienvenue, $nomEtudiant !';
-            } else {
-              _status = '❌ Étudiant inexistant.\nN°: $uid';
-            }
-          });
+          if (!mounted) return;
 
+          if (nomEtudiant != null) {
+            setState(() => _status = '✅ Bienvenue, $nomEtudiant !');
+          } else {
+            setState(() => _status = '❌ Étudiant inexistant.\nN°: $uid');
+
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => InscriptionPage(
+                  prefilledMac: uid,
+                  scanType: 'NFC',
+                ),
+              ),
+            );
+          }
         } catch (e) {
           setState(() => _status = 'Erreur: ${e.toString()}');
           await NfcManager.instance.stopSession();
@@ -354,9 +358,13 @@ class _NfcScannerPageState extends State<NfcScannerPage> {
   String _bytesToHexString(dynamic maybeBytes) {
     try {
       Uint8List bytes;
-      if (maybeBytes is Uint8List) bytes = maybeBytes;
-      else if (maybeBytes is List<int>) bytes = Uint8List.fromList(maybeBytes);
-      else return maybeBytes.toString();
+      if (maybeBytes is Uint8List) {
+        bytes = maybeBytes;
+      } else if (maybeBytes is List<int>) {
+        bytes = Uint8List.fromList(maybeBytes);
+      } else {
+        return maybeBytes.toString();
+      }
 
       return bytes.map((b) => b.toRadixString(16).padLeft(2, '0').toUpperCase()).join('');
     } catch (_) {
@@ -438,7 +446,6 @@ class _NfcScannerPageState extends State<NfcScannerPage> {
   }
 }
 
-// Page QR Scanner
 class QrScannerPage extends StatefulWidget {
   const QrScannerPage({super.key});
 
@@ -448,6 +455,7 @@ class QrScannerPage extends StatefulWidget {
 
 class _QrScannerPageState extends State<QrScannerPage> {
   MobileScannerController? _scannerController;
+  final GoogleSheetsApi _sheetsApi = GoogleSheetsApi();
   bool _isScanning = false;
   String _status = 'Prêt à scanner';
   String? _lastQr;
@@ -464,6 +472,17 @@ class _QrScannerPageState extends State<QrScannerPage> {
     super.dispose();
   }
 
+  String _extractUuidFromQr(String raw) {
+    final s = raw.trim();
+    if (s.isEmpty) return '';
+
+    final uuid = RegExp(r'([0-9a-fA-F]{8}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{12})')
+        .firstMatch(s)
+        ?.group(1);
+
+    return uuid ?? s;
+  }
+
   void _startScanning() {
     setState(() {
       _isScanning = true;
@@ -478,22 +497,36 @@ class _QrScannerPageState extends State<QrScannerPage> {
     });
   }
 
-  void _onQrDetect(BarcodeCapture capture) {
+  void _onQrDetect(BarcodeCapture capture) async {
     final List<Barcode> barcodes = capture.barcodes;
     if (barcodes.isEmpty) return;
 
-    final String? code = barcodes.first.rawValue;
-    if (code != null && code.isNotEmpty) {
-      setState(() {
-        _lastQr = code;
-        _status = 'QR Code détecté: $code';
-      });
-      _stopScanning();
+    final String? raw = barcodes.first.rawValue;
+    if (raw == null || raw.isEmpty) return;
 
-      // Naviguer vers la page d'inscription avec le QR pré-rempli
+    final String code = _extractUuidFromQr(raw);
+
+    setState(() {
+      _lastQr = code;
+      _status = '🔄 Vérification en cours...';
+      _isScanning = false;
+    });
+
+    String? nomEtudiant = await _sheetsApi.findStudentNameByQr(code);
+
+    if (!mounted) return;
+
+    if (nomEtudiant != null) {
+      setState(() => _status = '✅ Bienvenue, $nomEtudiant !');
+    } else {
+      setState(() => _status = '❌ Étudiant non trouvé. ID: $code');
+
       Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => InscriptionPage(prefilledMac: code, scanType: 'QR'),
+          builder: (_) => InscriptionPage(
+            prefilledMac: code,
+            scanType: 'QR',
+          ),
         ),
       );
     }

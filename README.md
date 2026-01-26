@@ -1,111 +1,189 @@
-<<<<<<< HEAD
 # NFC_FLUTTER
 
+Application Flutter de gestion de présence par **scan NFC** et/ou **QR Code**, avec enregistrement automatique dans **Google Sheets**.
+
+---
+
+##  Objectif
+
+Permettre l’identification et l’émargement d’étudiants via :
+- 📡 **NFC** (UID carte)
+- 📷 **QR Code**
+
+Les présences sont stockées automatiquement dans **Google Sheets**, sans base de données locale.
+
+---
+
+## Fonctionnalités
+
+### Identification
+- Scan **NFC**
+- Scan **QR Code**
+- Recherche automatique dans Google Sheets
+
+### Présence
+- Ajout d’un timestamp **ISO-8601**
+- Historique concaténé dans **une seule cellule**
+- Pas de doublon immédiat
+
+### Inscription
+- Page d’inscription dédiée
+- Champs **pré-remplis automatiquement** après scan
+- Scan NFC **directement depuis la page d’inscription**
+- Un champ déjà rempli **n’est jamais écrasé**
+
+### Données
+- Lecture complète de Google Sheets
+- Export et filtrage par date
+- Génération de listes de présence
+
+---
+
+## Structure Google Sheets
+
+Feuille attendue : **`données etudiants`**
+
+| Colonne | Champ | Description |
+|---:|---|---|
+| A | N° étudiant | Identifiant unique |
+| B | Prénom | Prénom |
+| C | Nom | Nom |
+| D | NFC | UID NFC |
+| E | QR | Valeur QR |
+| F | date_ajout | Historique des scans |
+
+### Exemple (`date_ajout`)
+
+2026-01-15T12:22:18.064921;
+2026-01-15T12:23:17.172948;
+2026-01-15T12:24:45.969633
 
 
-## Getting started
+---
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+##  Prérequis
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+- Flutter (canal stable recommandé)
+- Android Studio + Android SDK
+- Appareil Android **avec NFC**
+- Compte Google Cloud
+- API **Google Sheets v4** activée
+- Service Account Google
 
-## Add your files
+---
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+##  Installation
 
+### 1️⃣ Cloner le projet
+
+```bash
+git clone https://www-apps.univ-lehavre.fr/forge/tp240053/nfc_flutter.git
+cd nfc_flutter
 ```
-cd existing_repo
-git remote add origin https://www-apps.univ-lehavre.fr/forge/tp240053/nfc_flutter.git
-git branch -M main
-git push -uf origin main
+
+### 2️⃣ Installer les dépendances
+
+flutter pub get
+
+Google Sheets & Service Account
+### 3️⃣ Credentials
+
+Placer le fichier :
+
+- assets/credentials.json
+
+Déclarer dans pubspec.yaml :
+```bash
+flutter:
+  assets:
+	- assets/credentials.json
 ```
 
-## Integrate with your tools
+### 4️⃣ Partager la feuille
 
-- [ ] [Set up project integrations](https://www-apps.univ-lehavre.fr/forge/tp240053/nfc_flutter/-/settings/integrations)
+Dans Google Sheets :
 
-## Collaborate with your team
+Cliquer sur Partager
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Automatically merge when pipeline succeeds](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+	Ajouter l’email du Service Account
+	xxxx@xxxx.iam.gserviceaccount.com
 
-## Test and Deploy
+	Rôle minimum : Éditeur
 
-Use the built-in continuous integration in GitLab.
+### 5️⃣ Configuration
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing(SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+Dans lib/google_sheets_api.dart :
 
-***
+	Vérifier _spreadsheetId
 
-# Editing this README
+	Vérifier le nom de la feuille : données etudiants
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thank you to [makeareadme.com](https://www.makeareadme.com/) for this template.
+▶ Exécution
 
-## Suggestions for a good README
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+- Sur un appareil Android connecté :
+```bash
 
-## Name
-Choose a self-explaining name for your project.
+flutter run
+```
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+## Utilisation
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+🔵 Scan NFC (page principale)
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+- Scanner une carte
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+- UID recherché en colonne D
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+- Si trouvé → timestamp ajouté en F
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+- Sinon → redirection vers Inscription avec NFC pré-rempli
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+🟢 Scan QR Code
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+- Scanner un QR
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+- Valeur recherchée en colonne E
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+- Même logique que NFC
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+✍️ Page Inscription (comportement clé)
 
-## License
-For open source projects, say how it is licensed.
+- Tous les champs sont vides au départ
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
-=======
-# nfc_flutter
+- Bouton Scanner NFC
 
-A new Flutter project.
+- Lors du scan NFC :
 
-## Getting Started
+-	L’UID est injecté automatiquement dans le champ NFC
 
-This project is a starting point for a Flutter application.
+		Le champ devient visible et éditable
 
-A few resources to get you started if this is your first Flutter project:
+- Si un champ est déjà rempli :
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+		❌ Il n’est jamais effacé
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
->>>>>>> d88cb6d (1 commmit)
+- Sélection d’un étudiant :
+
+		Remplit uniquement les champs vides
+
+🧠 Détails techniques
+Google Sheets
+
+	Écriture en mode RAW
+
+	Index 1-based
+
+	Historique concaténé avec ;
+
+	Pas de base de données locale
+
+
+
+✅ État du projet
+
+✔️ Fonctionnel
+✔️ NFC & QR
+✔️ Inscription intelligente
+✔️ Données persistantes
+✔️ UX fluide
+
