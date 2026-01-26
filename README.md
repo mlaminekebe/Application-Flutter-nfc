@@ -187,3 +187,4 @@ Google Sheets
 ✔️ Données persistantes
 ✔️ UX fluide
 
+<video controls src="video/SVID_20260126_223946_1.mp4" title="Title"></video>
