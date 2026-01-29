@@ -1,6 +1,5 @@
-
 | PRENOM | NOM |
-|---:|---|---|
+|---|---|
 | MOUHAMED LAMINE| KEBE |
 | PAPA ABDOULAYE | THIAM|
 | MARYEM | MERROUK |
